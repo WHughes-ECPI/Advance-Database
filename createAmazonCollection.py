@@ -4,6 +4,7 @@
 # This program allows a user to create, read, update, and delete review
 # documents in a MongoDB database using the PyMongo library
 
+import json
 import pymongo
 
 # *** DATABASE CONNECTION ***
@@ -22,18 +23,61 @@ print("Connected Successfully!")
 print("Database in use: ", db.name)
 print("Collection in use: ", myCollection.name)
 
+# *** IMPORT DATA FROM JSON FILE ***
+def import_data():
+    print("\nImporting data from JSON file...")
+    file_path = input("Enter the path to the JSON file: ").strip()
+
+    try:
+        with open(file_path, 'r') as file:
+            data = json.load(file)
+
+            # If the JSON file contains a single document, insert it as a dictionary
+            if isinstance(data, dict):
+                data = [data]  # Convert to a list for insert_many
+
+            # Make sure stars are stored as integers
+            for doc in data:
+                if 'stars' in doc:
+                    try:
+                        doc['stars'] = int(doc['stars'])
+                    except (ValueError, TypeError):
+                        pass
+
+            if len(data) == 1:
+                result = myCollection.insert_one(data[0])
+                print("1 document inserted.")
+                print("Inserted document ID: ", result.inserted_id)
+            else:
+                result = myCollection.insert_many(data)
+                print(f"{len(result.inserted_ids)} documents inserted.")
+                print("Inserted document IDs: ", result.inserted_ids)
+
+    except FileNotFoundError:
+        print("File not found. Please check the path and try again.")
+    except json.JSONDecodeError:
+        print("Error decoding JSON. Please check the file format and try again.")
+    except Exception as e:
+        print("An error occurred: ", str(e))
+
 
 # *** CREATE SECTION ***
 def create_document():
     print("\nEnter new review information: ")
-    review_id = input("Review ID: ")
-    product_id = input("Product ID: ")
-    reviewer_id = input("Reviewer ID: ")
-    stars = input("Stars: ")
-    review_body = input("Review Body: ")
-    review_title = input("Review Title: ")
-    language = input("Language: ")
-    product_category = input("Product Category: ")
+    review_id = input("Review ID: ").strip()
+    product_id = input("Product ID: ").strip()
+    reviewer_id = input("Reviewer ID: ").strip()
+    
+    try:
+        stars = int(input("Stars: ")).strip()
+    except ValueError:
+        print("Invalid input for stars. Please enter an integer value.")
+        return
+    
+    review_body = input("Review Body: ").strip()
+    review_title = input("Review Title: ").strip()
+    language = input("Language: ").strip()
+    product_category = input("Product Category: ").strip()
 
     newData = {
         "review_id": review_id,
@@ -73,43 +117,45 @@ def find_documents():
     choice = input("Enter your choice: ")
 
     if choice == "1":
-        stars = input("Enter minimum stars: ")
+        try:
+            stars = int(input("Enter minimum stars: ").strip())
+        except ValueError:
+            print("Invalid input for stars. Please enter an integer value.")
+            return
         query = {"stars": {"$gte": stars}}
-        data = myCollection.find(query, {"_id": 0}).limit(10)
-        print("\nMatching documents: ")
-        for doc in data:
-            print(doc)
-            print()
 
     elif choice == "2":
-        stars = input("Enter maximum stars: ")
+        try:
+            stars = int(input("Enter maximum stars: ").strip())
+        except ValueError:
+            print("Invalid input for stars. Please enter an integer value.")
+            return
         query = {"stars": {"$lt": stars}}
-        data = myCollection.find(query, {"_id": 0}).limit(10)
-        print("\nMatching documents: ")
-        for doc in data:
-            print(doc)
-            print()
+        
 
     elif choice == "3":
         word = input("Enter word to search in the review title: ")
         query = {"review_title": {"$regex": word, "$options": "i"}}
-        data = myCollection.find(query, {"_id": 0}).limit(10)
-        print("\nMatching documents: ")
-        for doc in data:
-            print(doc)
-            print()
+        
 
     elif choice == "4":
         word = input("Enter word to search in the review body: ")
         query = {"review_body": {"$regex": word, "$options": "i"}}
-        data = myCollection.find(query, {"_id": 0}).limit(10)
-        print("\nMatching documents: ")
-        for doc in data:
-            print(doc)
-            print()
-
+        
     else:
         print("Invalid choice")
+        return
+    
+    data = myCollection.find(query, {"_id": 0}).limit(10)
+    print("Matching documents found: ", myCollection.count_documents(query))
+    found_any = False
+    for doc in data:
+        print(doc)
+        print()
+        found_any = True
+
+    if not found_any:
+        print("No matching documents found.")
 
 
 # *** UPDATE SECTION ***
@@ -188,7 +234,7 @@ def menu():
         elif choice == "3":
             find_documents()
         elif choice == "4":
-            update_document()
+            update_documents()
         elif choice == "5":
             delete_one_document()
         elif choice == "6":
